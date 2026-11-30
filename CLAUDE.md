@@ -89,8 +89,9 @@
 ---
 
 ## 진행 상황 (새 세션은 여기부터)
-- 현재 버전 **v0.1.0** · 1단계(시트 만들기) 완료, 사용자 PC에서 clasp 연결 · `setupSheets` 실행 확인 대기 → 확인 후 2단계(`importSeed`)
-- 파일: `Config.js`(APP.VERSION · 설정 기본값 · 시트 머리글) · `Setup.js`(setupSheets · readSettings_ · checkInstall) · `seed/`(시드 CSV, push 대상 아님) · `tests/setup_test.js`(`node tests/setup_test.js`)
+- 현재 버전 **v0.2.0** · 1단계 사용자 PC 확인 완료(2026-11-30) · 2단계(`importSeed`) 작성, 사용자 실행 · 단위 확인 대기 → 확인 후 3단계(계산 로직)
+- 파일: `Config.js`(APP.VERSION · 설정 기본값 · 시트 머리글) · `Setup.js`(setupSheets · readSettings_ · checkInstall) · `Seed.js`(importSeed · guessUnit_ · 시트 읽기 도우미) · `SeedData.js`(**자동 생성** `python3 tools/make_seed.py`, seed/*.csv 고친 뒤 다시 만들기) · `seed/`(시드 CSV, push 대상 아님) · 테스트 `node tests/setup_test.js` · `node tests/seed_test.js`(가짜 시트 `tests/fake_ss.js`)
+- 2단계 결정: 원재료 맨 끝 '단위확인'(Y = 추정 단위, 확인 후 지움) 열 추가 · 단위 확신 = 규격 · 품명 숫자가 기준수량과 맞을 때만(예 1.6kg=1600 → g, 25개입 → ea) · 빈 코드 M001~ 파일 순서대로 · 원본 중간 머리글 행 2개 건너뜀 · 음료 원본상품명 안 가져옴 · 유형 · 상태 빈칸(추측 안 함) · 레시피 미연결은 재료코드 빈칸 + 변경메모 '미연결: …'
 - 구조: 시트에 붙은 스크립트(`clasp create --type sheets`), `SpreadsheetApp.getActive()` 사용. 웹앱 접근 `MYSELF`(본인 계정만, 키 없음)
 - 서버 파일은 모듈별로 나눔(Config · Setup · 이후 Seed · Calc · Api). `.claspignore`가 루트 *.js · *.html · appsscript.json만 올림
 - `.clasp.json`은 커밋 안 함(PC 폴더에만 있음, scriptId 노출 방지)

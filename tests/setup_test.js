@@ -1,32 +1,7 @@
 /* setupSheets 가짜 시트 검증: node tests/setup_test.js */
-const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
-const root = path.join(__dirname, '..');
-
-function fakeSS() {
-  const sheets = {};
-  const mk = name => {
-    const d = [];
-    const sh = {
-      d,
-      getLastRow: () => d.length,
-      getLastColumn: () => d.reduce((m, r) => Math.max(m, r.length), 0),
-      getDataRange: () => ({ getValues: () => d.map(r => { const w = sh.getLastColumn(); return Array.from({ length: w }, (_, i) => r[i] === undefined ? '' : r[i]); }) }),
-      getRange: (r, c, nr, nc) => ({
-        getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => ((d[r - 1 + i] || [])[c - 1 + j]) ?? '')),
-        setValues(v) { v.forEach((row, i) => { d[r - 1 + i] = d[r - 1 + i] || []; row.forEach((x, j) => d[r - 1 + i][c - 1 + j] = x); }); return this; },
-        setFontWeight() { return this; }
-      }),
-      setFrozenRows() {}
-    };
-    return sh;
-  };
-  return { sheets, getSheetByName: n => sheets[n] || null, insertSheet: n => (sheets[n] = mk(n)) };
-}
-
-const ss = fakeSS();
-const ctx = { SpreadsheetApp: { getActive: () => ss }, Logger: { log() {} } };
-vm.createContext(ctx);
-['Config.js', 'Setup.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx));
+const assert = require('assert');
+const { load } = require('./fake_ss');
+const { ss, ctx } = load(['Config.js', 'Setup.js']);
 
 ctx.setupSheets();
 assert.deepStrictEqual(Object.keys(ss.sheets).sort(), ['관능평가', '레시피', '메모', '설정', '원재료', '음료'].sort());
