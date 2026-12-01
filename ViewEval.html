@@ -1,0 +1,45 @@
+<script>
+/* 관능평가(모바일 우선): 음료 · 버전 → 항목별 1~5 → 총점 자동 → 브릭스 · 한줄평가 → 저장 */
+var EVS = { drink: '', ver: '', sc: {}, brix: '', memo: '', saved: false };
+VIEWS.eval = function (el) {
+  var ds = D.drinks.filter(function (d) { return R[d.음료ID]; });
+  if (!EVS.drink || !R[EVS.drink]) EVS.drink = S.drink && R[S.drink] ? S.drink : (ds[0] || {}).음료ID || '';
+  var vs = vers(EVS.drink);
+  if (vs.indexOf(EVS.ver) < 0) EVS.ver = vs[vs.length - 1] || '';
+  var items = D.st['평가항목'] || [], e = {};
+  items.forEach(function (k) { e[k] = EVS.sc[k] == null ? '' : EVS.sc[k]; });
+  var tot = score(e), s = summary(EVS.drink, EVS.ver), next = vs[vs.indexOf(EVS.ver) + 1];
+  var list = (EV[EVS.drink + '|' + EVS.ver] || []).slice(-5).reverse();
+  el.innerHTML =
+    '<div class="card"><label class="f">음료</label><select onchange="EVS.drink=this.value;EVS.ver=\'\';evReset();render()">' + drinkOptions(EVS.drink) + '</select>' +
+    '<label class="f">버전</label><div class="tabs">' + vs.map(function (v) { return '<button class="' + (v === EVS.ver ? 'on' : '') + '" onclick="EVS.ver=\'' + v + '\';evReset();render()">' + v + '</button>'; }).join('') +
+    (vs.length ? '' : '<span class="muted">이 음료는 레시피가 없어 평가할 수 없습니다.</span>') + '</div></div>' +
+    (EVS.saved ? '<div class="card"><b>저장했습니다.</b><div class="row" style="margin-top:10px">' +
+      (next ? '<button class="btn" onclick="EVS.ver=\'' + next + '\';evReset();render()">다음 버전 ' + next + ' 평가</button>' : '') +
+      '<button class="btn l" onclick="evReset();render()">같은 버전 한 번 더</button></div></div>' : '') +
+    '<div class="card">' + items.map(function (k, ki) {
+      return '<label class="f">' + esc(k) + '</label><div class="sc">' + [1, 2, 3, 4, 5].map(function (n) {
+        return '<button class="' + (EVS.sc[k] === n ? 'on' : '') + '" onclick="evSet(' + ki + ',' + n + ')" aria-label="' + esc(k) + ' ' + n + '점">' + n + '</button>';
+      }).join('') + '</div>';
+    }).join('') +
+    '<div style="margin:14px 0 4px" class="muted">총점</div><div class="total">' + (tot == null ? '-' : num(tot, 1)) + '<span class="muted"> / 100</span></div>' +
+    '<label class="f">브릭스</label><input inputmode="decimal" value="' + esc(EVS.brix) + '" oninput="EVS.brix=this.value" placeholder="예: 13.9">' +
+    '<label class="f">한줄평가</label><textarea oninput="EVS.memo=this.value">' + esc(EVS.memo) + '</textarea>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="evSave()"' + (EVS.ver ? '' : ' disabled') + '>저장</button></div></div>' +
+    '<div class="card"><h2>' + esc(EVS.drink + ' ' + EVS.ver) + ' 평가 ' + s.n + '회</h2><div class="sum">' +
+    '<div><span>평균 총점</span><b>' + num(s.score, 1) + '</b></div><div><span>평균 브릭스</span><b>' + num(s.brix, 2) + '</b></div>' +
+    '<div><span>1잔 원가</span><b>' + won(s.cost) + '</b></div><div><span>원가율</span><b>' + rateCell(s) + '</b></div></div>' +
+    (list.length ? '<div class="tw" style="margin-top:10px"><table><thead><tr><th>일자</th><th class="n">총점</th><th class="n">브릭스</th><th>한줄평가</th></tr></thead><tbody>' +
+      list.map(function (x) { return '<tr><td>' + esc(x.일자) + '</td><td class="n">' + num(score(x), 1) + '</td><td class="n">' + esc(x.브릭스) + '</td><td>' + esc(x.한줄평가) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' : '') + '</div>';
+};
+function evSet(ki, n) { EVS.sc[D.st['평가항목'][ki]] = n; EVS.saved = false; render(); }
+function evReset() { EVS.sc = {}; EVS.brix = ''; EVS.memo = ''; EVS.saved = false; }
+function evSave() {
+  var items = D.st['평가항목'] || [], miss = items.filter(function (k) { return !EVS.sc[k]; });
+  if (miss.length) { alert('점수를 골라 주세요: ' + miss.join(', ')); return; }
+  var e = { 음료ID: EVS.drink, 버전: EVS.ver, 브릭스: EVS.brix.trim(), 한줄평가: EVS.memo.trim() };
+  items.forEach(function (k) { e[k] = EVS.sc[k]; });
+  call('apiSaveEval', [e], function () { evReset(); EVS.saved = true; window.scrollTo(0, 0); });
+}
+</script>

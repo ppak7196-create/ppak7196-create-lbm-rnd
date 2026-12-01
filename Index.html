@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+:root { --bg:#f6f5f2; --card:#fff; --ink:#222; --sub:#6b6b6b; --line:#e2dfd8; --acc:#2f5d50; --acc2:#e8f0ed; --bad:#c0392b; --badbg:#fbeaea; --warn:#9a6a00; --warnbg:#fff4d6; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+header { background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+.hd { display:flex; align-items:center; gap:8px; padding:10px 16px 0; }
+.hd b { font-size:17px; } .hd small { color:var(--sub); }
+nav { display:flex; gap:4px; padding:6px 12px 0; overflow-x:auto; }
+nav button { border:0; background:none; padding:10px 12px; font:inherit; color:var(--sub); border-bottom:3px solid transparent; white-space:nowrap; cursor:pointer; }
+nav button.on { color:var(--acc); border-bottom-color:var(--acc); font-weight:600; }
+main { max-width:1100px; margin:0 auto; padding:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+h2 { font-size:16px; margin:0 0 10px; }
+label.f { display:block; font-size:13px; color:var(--sub); margin:8px 0 4px; }
+input, select, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; width:100%; min-height:40px; }
+textarea { min-height:70px; }
+.row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.row > * { flex:1 1 160px; }
+.btn { border:1px solid var(--acc); background:var(--acc); color:#fff; border-radius:6px; padding:9px 14px; font:inherit; cursor:pointer; min-height:40px; flex:0 0 auto; }
+.btn.l { background:#fff; color:var(--acc); }
+.btn.s { padding:4px 10px; min-height:32px; font-size:13px; }
+.btn:disabled { opacity:.5; cursor:default; }
+.tw { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+th, td { padding:7px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+th { color:var(--sub); font-weight:500; font-size:13px; white-space:nowrap; }
+td.n, th.n { text-align:right; white-space:nowrap; }
+tr.click { cursor:pointer; } tr.click:hover { background:var(--acc2); }
+.tag { display:inline-block; font-size:12px; padding:1px 7px; border-radius:10px; margin-left:4px; white-space:nowrap; }
+.tag.w { background:var(--warnbg); color:var(--warn); } .tag.b { background:var(--badbg); color:var(--bad); } .tag.g { background:var(--acc2); color:var(--acc); }
+.bad { color:var(--bad); font-weight:600; }
+.muted { color:var(--sub); font-size:13px; }
+.tabs { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+.tabs button { border:1px solid var(--line); background:#fff; border-radius:16px; padding:5px 14px; font:inherit; cursor:pointer; }
+.tabs button.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+.sum { display:flex; gap:18px; flex-wrap:wrap; font-size:15px; }
+.sum div span { display:block; font-size:12px; color:var(--sub); }
+#busy { position:fixed; right:16px; bottom:16px; background:var(--ink); color:#fff; padding:8px 14px; border-radius:6px; display:none; z-index:9; }
+#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--acc); color:#fff; padding:10px 16px; border-radius:6px; display:none; z-index:9; max-width:calc(100% - 32px); }
+.sc { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; }
+.sc button { min-height:48px; border:1px solid var(--line); background:#fff; border-radius:8px; font-size:17px; cursor:pointer; }
+.sc button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+.total { font-size:28px; font-weight:700; color:var(--acc); }
+input.q { width:90px; text-align:right; } td input, td select { min-height:36px; padding:5px 8px; }
+@media (max-width:640px) { main { padding:12px; } .hd small { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="hd"><b>음료 R&amp;D</b><small id="ver"></small></div>
+  <nav id="nav"></nav>
+</header>
+<main id="main"><div class="card muted">불러오는 중…</div></main>
+<div id="busy">저장 중…</div><div id="toast"></div>
+<datalist id="matlist"></datalist>
+
+<script>
+/* 공통: 데이터 · 계산 · 화면 전환. 화면별 코드는 View*.html */
+var D = null, M = {}, R = {}, EV = {}, VIEWS = {};
+var S = { tab:'recipe', drink:'', ver:'', rows:null, memo:'', dirty:false };
+var TABS = [['recipe','레시피'],['eval','관능평가'],['compare','결과 비교'],['mat','원재료'],['drink','음료']];
+
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function won(v) { return v == null ? '-' : Math.round(v).toLocaleString() + '원'; }
+function pct(v) { return v == null ? '-' : (Math.round(v * 1000) / 10) + '%'; }
+function num(v, n) { return v == null || v === '' ? '-' : String(Math.round(v * Math.pow(10, n)) / Math.pow(10, n)); }
+function vnum(v) { return Number(String(v).replace(/\D/g, '')) || 0; }
+function toast(t) { var e = document.getElementById('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, 2500); }
+
+function call(fn, args, done) {
+  document.getElementById('busy').style.display = 'block';
+  google.script.run
+    .withSuccessHandler(function (r) { document.getElementById('busy').style.display = 'none'; setData(r); if (done) done(r); render(); })
+    .withFailureHandler(function (e) { document.getElementById('busy').style.display = 'none'; alert(e && e.message ? e.message : e); })[fn].apply(null, args || []);
+}
+
+function setData(r) {
+  D = r; M = {}; R = {}; EV = {};
+  D.mats.forEach(function (m) { M[m.코드] = m; });
+  D.recipes.forEach(function (r) { ((R[r.음료ID] = R[r.음료ID] || {})[r.버전] = R[r.음료ID][r.버전] || []).push(r); });
+  Object.keys(R).forEach(function (d) { Object.keys(R[d]).forEach(function (v) { R[d][v].sort(function (a, b) { return a.순서 - b.순서; }); }); });
+  D.evals.forEach(function (e) { (EV[e.음료ID + '|' + e.버전] = EV[e.음료ID + '|' + e.버전] || []).push(e); });
+  document.getElementById('ver').textContent = D.version;
+  document.getElementById('matlist').innerHTML = D.mats.filter(function (m) { return m.사용여부 !== 'N'; })
+    .map(function (m) { return '<option value="' + esc(m.코드 + ' ' + m.품명) + '">'; }).join('');
+}
+
+/* 계산(서버 Calc.js와 같은 규칙. 단위당 단가 uc는 서버가 계산해서 보냄) */
+function cup(rows) {
+  var cost = 0, miss = [];
+  rows.forEach(function (r) {
+    if (r.구분 === '포장' && D.st['포장재_원가포함'] !== true) return;
+    var m = M[r.재료코드], q = Number(r.사용량);
+    var why = !r.재료코드 ? '재료 미정' : !m ? '없는 재료코드' : m.uc == null ? '단가 없음' : (r.사용량 === '' || r.사용량 == null || isNaN(q)) ? '사용량 없음' : '';
+    if (why) miss.push((m ? m.품명 : '재료 미정') + ': ' + why); else cost += m.uc * q;
+  });
+  return { cost: cost, miss: miss };
+}
+function rate(cost, price) { var s = Number(price) / (D.st['판매가_VAT포함'] === false ? 1 : 1.1); return s > 0 ? cost / s : null; }
+function over(r) { var t = Number(D.st['목표원가율']); return r != null && t > 0 && r > t; }
+function score(e) {
+  var it = D.st['평가항목'] || [], s = 0;
+  for (var i = 0; i < it.length; i++) { var v = Number(e[it[i]]); if (e[it[i]] === '' || e[it[i]] == null || isNaN(v)) return null; s += v; }
+  return it.length ? s / (it.length * 5) * 100 : null;
+}
+function avg(a) { return a.length ? a.reduce(function (s, v) { return s + v; }, 0) / a.length : null; }
+
+/* 음료 · 버전 요약: 1잔 원가 · 원가율 · 평균 총점 · 평균 브릭스 */
+function vers(id) { return Object.keys(R[id] || {}).sort(function (a, b) { return vnum(a) - vnum(b); }); }
+function latest(id) { var v = vers(id); return v[v.length - 1] || ''; }
+function drinkOf(id) { return D.drinks.filter(function (d) { return d.음료ID === id; })[0]; }
+function summary(id, v) {
+  var d = drinkOf(id), c = cup((R[id] || {})[v] || []), ev = EV[id + '|' + v] || [];
+  var sc = ev.map(score).filter(function (x) { return x != null; });
+  var bx = ev.map(function (e) { return e.브릭스; }).filter(function (x) { return x !== '' && x != null && !isNaN(Number(x)); }).map(Number);
+  return { cost: c.cost, miss: c.miss, rate: rate(c.cost, d ? d.판매가 : 0), n: ev.length, score: avg(sc), brix: avg(bx) };
+}
+function rateCell(s) {
+  return '<span class="' + (over(s.rate) ? 'bad' : '') + '">' + pct(s.rate) + '</span>' + (s.miss.length ? '<span class="tag w" title="' + esc(s.miss.join(', ')) + '">빠짐 ' + s.miss.length + '</span>' : '');
+}
+function drinkOptions(sel, withEmpty) {
+  var groups = {};
+  D.drinks.forEach(function (d) { (groups[d.베이스구분 || '기타'] = groups[d.베이스구분 || '기타'] || []).push(d); });
+  return (withEmpty ? '<option value="">음료 선택</option>' : '') + Object.keys(groups).map(function (g) {
+    return '<optgroup label="' + esc(g) + '">' + groups[g].map(function (d) {
+      return '<option value="' + esc(d.음료ID) + '"' + (d.음료ID === sel ? ' selected' : '') + '>' + esc(d.음료ID + ' ' + d.음료명) + '</option>';
+    }).join('') + '</optgroup>';
+  }).join('');
+}
+function opts(list, sel, empty) {
+  var a = (list || []).slice(); if (sel && a.indexOf(sel) < 0) a.push(sel);
+  return (empty ? '<option value="">' + esc(empty) + '</option>' : '') + a.map(function (v) { return '<option' + (v === sel ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
+}
+
+function leaveOk() { return !S.dirty || confirm('저장하지 않은 레시피 변경이 있습니다. 버리고 이동할까요?'); }
+/* 탭을 옮길 때마다 다시 불러옴(휴대폰에서 평가 → PC에서 비교할 때 최신 값) */
+function go(tab) { if (tab === S.tab) return; if (!leaveOk()) return; S.dirty = false; S.rows = null; S.tab = tab; render(); call('apiLoad'); }
+function render() {
+  document.getElementById('nav').innerHTML = TABS.map(function (t) { return '<button class="' + (t[0] === S.tab ? 'on' : '') + '" onclick="go(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('');
+  if (!D) return;
+  VIEWS[S.tab](document.getElementById('main'));
+}
+window.addEventListener('beforeunload', function (e) { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+</script>
+<?!= include_('ViewRecipe') ?>
+<?!= include_('ViewEval') ?>
+<?!= include_('ViewCompare') ?>
+<?!= include_('ViewMat') ?>
+<?!= include_('ViewDrink') ?>
+<script>render(); call('apiLoad');</script>
+</body>
+</html>

@@ -89,14 +89,19 @@
 ---
 
 ## 진행 상황 (새 세션은 여기부터)
-- 현재 버전 **v0.3.0** · 1단계 확인(2026-11-30) · 2단계 `importSeed` 사용자 실행(12/1, 로그 캡처는 아직) · 3단계 `Calc.js` 작성(unitCost_ · cupCost_ · costRate_ · totalScore_ · 편집기용 `calcCheck`), 대조 기준 3개 OK → 사용자 `calcCheck` 실행 · 원가 엑셀 대조 대기 → 확인 후 4단계 화면(레시피부터)
+- 현재 버전 **v0.4.0** · 1~3단계 완료(12/1, calcCheck 원가 엑셀과 일치 확인) · 4단계 화면 5개 작성 → 사용자 첫 웹앱 배포 · 확인 대기
+- 4단계 구조: `Api.js`(doGet · include_ · apiLoad · apiSaveMat · apiSaveDrink · apiSaveRecipe · apiSaveEval, 저장은 LockService 안에서 하고 전체 데이터를 다시 돌려줌) · `Index.html`(공통 CSS · 데이터 색인 · 계산 · 탭) · `View*.html` 화면별(Recipe · Eval · Compare · Mat · Drink, `VIEWS.<탭>`)
+- 화면 계산: 단위당 단가(uc)만 서버 unitCost_가 계산해 보내고, 1잔 원가 · 원가율 · 총점은 Index.html의 cup · rate · score(서버 Calc.js와 같은 규칙, 바꿀 때 둘 다)
+- 결정: 버전 변경메모는 그 버전 모든 줄에 같은 값 · 새 버전 = 화면의 지금 재료 줄(저장 안 한 수정 포함)을 다음 번호로 저장 · 탭 옮길 때마다 apiLoad(휴대폰 평가 → PC 비교) · 평가ID E0001~ · 음료ID D25~ · 원재료 새 코드 M100~(시드가 M001~M099)
+- 화면 script 안 `//` 금지(/* */만) — tests/ui_test.js가 검사
+- 테스트 `node tests/ui_test.js [캡처 폴더]`: 브라우저의 google.script.run을 가짜 시트 위 실제 Api.js로 연결해 레시피 저장 · 새 버전 · 평가 저장 · 비교 · 원재료/음료 등록 · 모바일 가로 넘침 확인
 - 12/1 결정: 부가세 '-'(자체 반제품) = 미포함(코드는 '포함'일 때만 ÷1.1) · 목표원가율 25% 유지 · 관능평가 맨 끝 '브릭스' 열 추가 · 원가 계산에서 빠진 줄(사용량 없음 · 단가 없음 · 미연결)은 합계에서 빼고 '빠짐'으로 표시
 - 배포.bat: 제목 `R^&D`(& 그대로 쓰면 명령 오류) · 첫 웹앱 배포 전에는 [3/4]에서 멈추는 게 정상
 - PC 반영 경로: 이 세션의 GitHub push는 자동 승인에서 막힘 → `git bundle`로 파일 전달 → 사용자 PC에서 `git pull <bundle> main` → `git push`
 - 파일: `Config.js`(APP.VERSION · 설정 기본값 · 시트 머리글) · `Setup.js`(setupSheets · readSettings_ · checkInstall) · `Seed.js`(importSeed · guessUnit_ · 시트 읽기 도우미) · `SeedData.js`(**자동 생성** `python3 tools/make_seed.py`, seed/*.csv 고친 뒤 다시 만들기) · `seed/`(시드 CSV, push 대상 아님) · 테스트 `node tests/setup_test.js` · `node tests/seed_test.js`(가짜 시트 `tests/fake_ss.js`)
 - 2단계 결정: 원재료 맨 끝 '단위확인'(Y = 추정 단위, 확인 후 지움) 열 추가 · 단위 확신 = 규격 · 품명 숫자가 기준수량과 맞을 때만(예 1.6kg=1600 → g, 25개입 → ea) · 빈 코드 M001~ 파일 순서대로 · 원본 중간 머리글 행 2개 건너뜀 · 음료 원본상품명 안 가져옴 · 유형 · 상태 빈칸(추측 안 함) · 레시피 미연결은 재료코드 빈칸 + 변경메모 '미연결: …'
 - 구조: 시트에 붙은 스크립트(`clasp create --type sheets`), `SpreadsheetApp.getActive()` 사용. 웹앱 접근 `MYSELF`(본인 계정만, 키 없음)
-- 서버 파일은 모듈별로 나눔(Config · Setup · 이후 Seed · Calc · Api). `.claspignore`가 루트 *.js · *.html · appsscript.json만 올림
+- 서버 파일은 모듈별로 나눔(Config · Setup · 이후 Seed · Calc · Api). `.claspignore`가 루트 *.js · *.html · appsscript.json만 올림(Apps Script 안 HTML 파일 이름 = Index · ViewRecipe 등 그대로)
 - `.clasp.json`은 커밋 안 함(PC 폴더에만 있음, scriptId 노출 방지)
 - 1단계 결정: 총점 = 합계 ÷ (항목 수 × 5) × 100 (항목 5개면 지시서의 ×4와 같음, 항목을 바꿔도 100점 유지) · 관능평가 시트에 총점 열 없음(계산값 저장 안 함) · 평가항목을 늘리면 관능평가 시트 맨 끝에 열 추가 · 시트 드롭다운(데이터 확인)은 안 넣음, 웹 화면에서 설정 목록 사용
 

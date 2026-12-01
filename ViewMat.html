@@ -1,0 +1,52 @@
+<script>
+/* 원재료: 목록 · 검색 · 카테고리/카페인 필터 · 등록 · 수정. 단위당 단가는 서버 계산값(uc) */
+var MTS = { q: '', cat: '', caf: '', all: false, edit: null };
+var MAT_F = ['코드', '품명', '카테고리', '매입처', '규격', '출고단위', '기준수량', '단위', '구분', '과세', '부가세', '출고가', '카페인', '과일함량', '권장사용량', '보관', '예상특징', '라벨사진URL', '사용여부', '단위확인'];
+var MAT_SEL = { 단위: ['g', 'ml', 'ea'], 부가세: ['포함', '미포함', '-'], 사용여부: ['Y', 'N'], 단위확인: ['', 'Y'], 구분: ['전용', '범용'] };
+
+VIEWS.mat = function (el) {
+  var uniq = function (k) { return D.mats.map(function (m) { return m[k]; }).filter(function (v, i, a) { return v !== '' && a.indexOf(v) === i; }).sort(); };
+  var q = MTS.q.toLowerCase();
+  var list = D.mats.filter(function (m) {
+    return (MTS.all || m.사용여부 !== 'N') && (!MTS.cat || m.카테고리 === MTS.cat) && (!MTS.caf || m.카페인 === MTS.caf) &&
+      (!q || (m.코드 + ' ' + m.품명 + ' ' + m.매입처 + ' ' + m.예상특징).toLowerCase().indexOf(q) >= 0);
+  });
+  el.innerHTML = (MTS.edit ? mtForm() : '') +
+    '<div class="card"><div class="row"><input placeholder="검색 (코드 · 품명 · 매입처 · 특징)" value="' + esc(MTS.q) + '" oninput="MTS.q=this.value;mtList()" id="mtQ">' +
+    '<select onchange="MTS.cat=this.value;render()">' + opts(uniq('카테고리'), MTS.cat, '카테고리 전체') + '</select>' +
+    '<select onchange="MTS.caf=this.value;render()">' + opts(uniq('카페인'), MTS.caf, '카페인 전체') + '</select>' +
+    '<label class="muted" style="flex:0 0 auto"><input type="checkbox" style="width:auto;min-height:0"' + (MTS.all ? ' checked' : '') + ' onchange="MTS.all=this.checked;render()"> 사용 안 함 포함</label>' +
+    '<button class="btn" onclick="MTS.edit={사용여부:\'Y\'};render();window.scrollTo(0,0)">새 원재료</button></div>' +
+    '<p class="muted" id="mtN"></p><div class="tw"><table><thead><tr><th>코드</th><th>품명</th><th>카테고리</th><th>규격</th><th>단위</th><th class="n">단위당 단가</th><th>카페인</th><th>표시</th></tr></thead><tbody id="mtBody"></tbody></table></div></div>';
+  mtList(list);
+};
+
+function mtList(list) {
+  if (!list) { render(); var e = document.getElementById('mtQ'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); return; }
+  document.getElementById('mtN').textContent = list.length + '개';
+  document.getElementById('mtBody').innerHTML = list.map(function (m) {
+    return '<tr class="click" onclick="mtEdit(\'' + esc(m.코드) + '\')"><td>' + esc(m.코드) + '</td><td>' + esc(m.품명) + '</td><td>' + esc(m.카테고리) + '</td><td>' + esc(m.규격) + '</td>' +
+      '<td>' + esc(m.단위) + '</td><td class="n">' + (m.uc == null ? '-' : num(m.uc, 2) + '원') + '</td><td>' + esc(m.카페인) + '</td><td>' +
+      (m.단위확인 === 'Y' ? '<span class="tag w">단위 확인</span>' : '') + (m.uc == null ? '<span class="tag w">단가 없음</span>' : '') + (m.사용여부 === 'N' ? '<span class="tag">사용 안 함</span>' : '') + '</td></tr>';
+  }).join('');
+}
+function mtEdit(code) { MTS.edit = JSON.parse(JSON.stringify(M[code])); render(); window.scrollTo(0, 0); }
+
+function mtForm() {
+  var m = MTS.edit;
+  return '<div class="card"><h2>' + (m.코드 ? esc(m.코드 + ' 수정') : '새 원재료') + (m.uc != null && m.코드 ? ' <span class="muted">단위당 ' + num(m.uc, 2) + '원 (VAT ' + esc(D.st['원가_VAT기준']) + ')</span>' : '') + '</h2><div class="row">' +
+    MAT_F.map(function (k) {
+      var v = m[k] == null ? '' : m[k], f;
+      if (k === '코드' && m.코드) f = '<input value="' + esc(v) + '" disabled>';
+      else if (MAT_SEL[k]) f = '<select data-k="' + k + '">' + opts(MAT_SEL[k], String(v)) + '</select>';
+      else f = '<input data-k="' + k + '" value="' + esc(v) + '"' + (k === '코드' ? ' placeholder="비우면 M001~ 자동"' : '') + (/기준수량|출고가/.test(k) ? ' inputmode="decimal"' : '') + '>';
+      return '<div' + (k === '예상특징' || k === '품명' ? ' style="flex-basis:100%"' : '') + '><label class="f">' + k + (k === '단위확인' ? ' (Y = 추정한 단위)' : '') + '</label>' + f + '</div>';
+    }).join('') + '</div><div class="row" style="margin-top:12px"><button class="btn" onclick="mtSave()">저장</button><button class="btn l" onclick="MTS.edit=null;render()">닫기</button></div></div>';
+}
+function mtSave() {
+  var m = { 코드: MTS.edit.코드 || '' };
+  document.querySelectorAll('[data-k]').forEach(function (e) { m[e.getAttribute('data-k')] = e.value.trim(); });
+  ['기준수량', '출고가'].forEach(function (k) { if (m[k] !== '' && !isNaN(Number(m[k]))) m[k] = Number(m[k]); });
+  call('apiSaveMat', [m], function (r) { var c = m.코드 || r.mats[r.mats.length - 1].코드; MTS.edit = null; toast(c + ' 저장했습니다'); });
+}
+</script>

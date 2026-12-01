@@ -1,0 +1,50 @@
+<script>
+/* 결과 비교: ① 한 음료의 버전별 비교 ② 베이스구분별 음료 순위(최신 버전 기준) */
+VIEWS.compare = function (el) {
+  if (!S.drink || !drinkOf(S.drink)) S.drink = (D.drinks[0] || {}).음료ID || '';
+  var vs = vers(S.drink);
+  var verRows = vs.map(function (v, i) {
+    var s = summary(S.drink, v), rows = R[S.drink][v];
+    return '<tr><td><b>' + v + '</b><div class="muted">' + esc(rows[0].등록일) + '</div></td>' +
+      '<td>' + (i ? cpDiff(R[S.drink][vs[i - 1]], rows) : '<span class="muted">처음 버전</span>') + '</td>' +
+      '<td>' + esc(rows[0].변경메모) + '</td>' +
+      '<td class="n">' + num(s.score, 1) + '<div class="muted">' + s.n + '회</div></td><td class="n">' + num(s.brix, 2) + '</td>' +
+      '<td class="n">' + won(s.cost) + '</td><td class="n">' + rateCell(s) + '</td></tr>';
+  }).join('');
+
+  var bases = (D.st['베이스구분 목록'] || []).slice();
+  D.drinks.forEach(function (d) { if (bases.indexOf(d.베이스구분) < 0) bases.push(d.베이스구분); });
+  var rank = bases.map(function (b) {
+    var list = D.drinks.filter(function (d) { return d.베이스구분 === b && latest(d.음료ID); }).map(function (d) {
+      var v = latest(d.음료ID); return { d: d, v: v, s: summary(d.음료ID, v) };
+    }).sort(function (a, b) { return (b.s.score == null ? -1 : b.s.score) - (a.s.score == null ? -1 : a.s.score); });
+    if (!list.length) return '';
+    return '<h2 style="margin-top:14px">' + esc(b) + '</h2><div class="tw"><table><thead><tr><th>순위</th><th>음료</th><th>버전</th><th class="n">총점</th><th class="n">브릭스</th><th class="n">1잔 원가</th><th class="n">원가율</th><th>상태</th></tr></thead><tbody>' +
+      list.map(function (x, i) {
+        return '<tr class="click" onclick="S.drink=\'' + x.d.음료ID + '\';render();window.scrollTo(0,0)"><td>' + (x.s.score == null ? '-' : i + 1) + '</td><td>' + esc(x.d.음료ID + ' ' + x.d.음료명) + '</td><td>' + x.v + '</td>' +
+          '<td class="n">' + num(x.s.score, 1) + (x.s.n ? '<span class="muted"> (' + x.s.n + ')</span>' : '') + '</td><td class="n">' + num(x.s.brix, 2) + '</td>' +
+          '<td class="n">' + won(x.s.cost) + '</td><td class="n">' + rateCell(x.s) + '</td><td>' + esc(x.d.상태) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }).join('');
+
+  el.innerHTML =
+    '<div class="card"><h2>버전별 비교</h2><select onchange="S.drink=this.value;render()">' + drinkOptions(S.drink) + '</select>' +
+    (vs.length ? '<div class="tw" style="margin-top:10px"><table><thead><tr><th>버전</th><th>사용량 변경</th><th>변경메모</th><th class="n">평균 총점</th><th class="n">브릭스</th><th class="n">1잔 원가</th><th class="n">원가율</th></tr></thead><tbody>' + verRows + '</tbody></table></div>'
+      : '<p class="muted">레시피가 없습니다.</p>') + '</div>' +
+    '<div class="card"><h2>베이스구분별 순위 <span class="muted">최신 버전 · 평균 총점 순, 평가 없는 음료는 아래</span></h2>' + rank + '</div>';
+};
+
+/* 이전 버전 대비 재료 사용량 변경: 추가 · 삭제 · 30→40 */
+function cpDiff(a, b) {
+  var qa = {}, qb = {}, out = [];
+  a.forEach(function (r) { if (r.재료코드) qa[r.재료코드] = r.사용량; });
+  b.forEach(function (r) { if (r.재료코드) qb[r.재료코드] = r.사용량; });
+  var nm = function (c) { return esc(M[c] ? M[c].품명 : c); }, u = function (c) { return M[c] ? esc(M[c].단위) : ''; };
+  Object.keys(qb).forEach(function (c) {
+    if (!(c in qa)) out.push('+ ' + nm(c) + ' ' + esc(qb[c]) + u(c));
+    else if (String(qa[c]) !== String(qb[c])) out.push(nm(c) + ' ' + esc(qa[c] === '' ? '-' : qa[c]) + '→' + esc(qb[c] === '' ? '-' : qb[c]) + u(c));
+  });
+  Object.keys(qa).forEach(function (c) { if (!(c in qb)) out.push('− ' + nm(c)); });
+  return out.length ? out.join('<br>') : '<span class="muted">변경 없음</span>';
+}
+</script>

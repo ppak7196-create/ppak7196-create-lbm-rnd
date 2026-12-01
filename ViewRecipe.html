@@ -1,0 +1,79 @@
+<script>
+/* 레시피: 음료 선택 → 버전 탭 → 재료 줄 수정 → 1잔 원가 · 원가율 실시간 → 저장 / 새 버전 */
+VIEWS.recipe = function (el) {
+  if (!S.drink || !drinkOf(S.drink)) S.drink = (D.drinks[0] || {}).음료ID || '';
+  var vs = vers(S.drink);
+  if (!S.ver || vs.indexOf(S.ver) < 0) { S.ver = vs[vs.length - 1] || ''; S.rows = null; }
+  if (!S.rows) {
+    var src = (R[S.drink] || {})[S.ver] || [];
+    S.rows = src.map(function (r) { return { 재료코드: r.재료코드, 사용량: r.사용량, 구분: r.구분 || '재료', 추출조건: r.추출조건 }; });
+    S.memo = src.length ? src[0].변경메모 : '';
+    S.dirty = false;
+  }
+  var d = drinkOf(S.drink) || {};
+  el.innerHTML =
+    '<div class="card"><div class="row"><select id="rcD" onchange="rcPick(this.value)">' + drinkOptions(S.drink) + '</select></div>' +
+    '<div class="tabs">' + vs.map(function (v) { return '<button class="' + (v === S.ver ? 'on' : '') + '" onclick="rcVer(\'' + v + '\')">' + v + '</button>'; }).join('') +
+    (vs.length ? '' : '<span class="muted">레시피가 없습니다. 재료 줄을 넣고 저장하면 v1으로 저장됩니다.</span>') + '</div>' +
+    '<div class="muted">판매가 ' + won(Number(d.판매가)) + ' · 목표원가율 ' + pct(Number(D.st['목표원가율'])) + (d.상태 ? ' · 상태 ' + esc(d.상태) : '') + '</div></div>' +
+    '<div class="card"><div class="tw"><table><thead><tr><th>#</th><th style="min-width:220px">재료</th><th class="n">사용량</th><th>단위</th><th class="n">단가</th><th class="n">원가</th><th>구분</th><th style="min-width:150px">추출조건</th><th></th></tr></thead><tbody id="rcBody"></tbody></table></div>' +
+    '<div class="row" style="margin-top:10px"><button class="btn l" onclick="rcAdd()">+ 재료 줄</button></div>' +
+    '<label class="f">변경메모 (이 버전에서 바꾼 것, 예: 베이스 30→40g)</label><input id="rcMemo" value="' + esc(S.memo) + '" oninput="S.memo=this.value;S.dirty=true">' +
+    '<div id="rcSum" class="sum" style="margin-top:14px"></div>' +
+    '<div class="row" style="margin-top:14px"><button class="btn" onclick="rcSave()">저장</button><button class="btn l" onclick="rcNew()"' + (vs.length ? '' : ' disabled') + '>새 버전 만들기</button></div></div>';
+  rcRows();
+};
+
+function rcRows() {
+  document.getElementById('rcBody').innerHTML = S.rows.map(function (r, i) {
+    var m = M[r.재료코드];
+    return '<tr><td>' + (i + 1) + '</td>' +
+      '<td><input list="matlist" value="' + esc(m ? m.코드 + ' ' + m.품명 : '') + '" placeholder="재료 검색 (코드 · 품명)" onchange="rcMat(' + i + ',this)"></td>' +
+      '<td class="n"><input class="q" inputmode="decimal" value="' + esc(r.사용량) + '" oninput="rcSet(' + i + ',\'사용량\',this.value)"></td>' +
+      '<td>' + esc(m ? m.단위 : '') + (m && m.단위확인 === 'Y' ? '<span class="tag w">단위 확인</span>' : '') + '</td>' +
+      '<td class="n">' + (m && m.uc != null ? num(m.uc, 2) : (m ? '<span class="tag w">단가 없음</span>' : '-')) + '</td>' +
+      '<td class="n" id="rcC' + i + '"></td>' +
+      '<td><select onchange="rcSet(' + i + ',\'구분\',this.value)">' + opts(['재료', '포장'], r.구분) + '</select></td>' +
+      '<td><input value="' + esc(r.추출조건) + '" placeholder="물 양 · 온도 · 시간" oninput="rcSet(' + i + ',\'추출조건\',this.value)"></td>' +
+      '<td><button class="btn l s" onclick="rcDel(' + i + ')" aria-label="줄 삭제">삭제</button></td></tr>';
+  }).join('') || '<tr><td colspan="9" class="muted">재료 줄이 없습니다.</td></tr>';
+  rcSum();
+}
+
+function rcSum() {
+  var d = drinkOf(S.drink) || {}, c = cup(S.rows), r = rate(c.cost, d.판매가);
+  S.rows.forEach(function (row, i) {
+    var m = M[row.재료코드], q = Number(row.사용량), e = document.getElementById('rcC' + i);
+    var skip = row.구분 === '포장' && D.st['포장재_원가포함'] !== true;
+    if (e) e.textContent = m && m.uc != null && row.사용량 !== '' && !isNaN(q) ? won(m.uc * q) + (skip ? ' (제외)' : '') : '-';
+  });
+  document.getElementById('rcSum').innerHTML =
+    '<div><span>1잔 원가</span><b>' + won(c.cost) + '</b></div>' +
+    '<div><span>원가율</span><b class="' + (over(r) ? 'bad' : '') + '">' + pct(r) + '</b>' + (over(r) ? '<span class="tag b">목표 초과</span>' : '') + '</div>' +
+    (c.miss.length ? '<div style="flex-basis:100%"><span>원가에서 빠진 줄</span>' + esc(c.miss.join(', ')) + '</div>' : '');
+}
+
+function rcSet(i, k, v) { S.rows[i][k] = v; S.dirty = true; rcSum(); }
+function rcMat(i, inp) {
+  var code = inp.value.split(' ')[0];
+  if (inp.value && !M[code]) { alert('목록에서 재료를 골라 주세요'); inp.value = ''; code = ''; }
+  S.rows[i].재료코드 = code; S.dirty = true; rcRows();
+}
+function rcAdd() { S.rows.push({ 재료코드: '', 사용량: '', 구분: '재료', 추출조건: '' }); S.dirty = true; rcRows(); }
+function rcDel(i) { S.rows.splice(i, 1); S.dirty = true; rcRows(); }
+function rcPick(id) { if (!leaveOk()) { document.getElementById('rcD').value = S.drink; return; } S.drink = id; S.ver = ''; S.rows = null; render(); }
+function rcVer(v) { if (v === S.ver || !leaveOk()) return; S.ver = v; S.rows = null; render(); }
+function rcClean() { return S.rows.filter(function (r) { return r.재료코드 || r.사용량 !== ''; }); }
+
+function rcSave() {
+  var ver = S.ver || 'v1';
+  call('apiSaveRecipe', [S.drink, ver, rcClean(), S.memo], function () { S.ver = ver; S.rows = null; toast(ver + ' 저장했습니다'); });
+}
+/* 지금 화면의 재료 줄(저장 안 한 수정 포함)을 다음 버전으로 저장 */
+function rcNew() {
+  var vs = vers(S.drink), nv = 'v' + (vnum(vs[vs.length - 1]) + 1);
+  var memo = prompt(nv + ' 변경메모 (예: 베이스 30→40g)', '');
+  if (memo === null) return;
+  call('apiSaveRecipe', [S.drink, nv, rcClean(), memo], function () { S.ver = nv; S.rows = null; toast(nv + ' 만들었습니다'); });
+}
+</script>

@@ -1,0 +1,43 @@
+<script>
+/* 음료: 베이스구분별 목록 · 등록 · 수정 · 상태 변경. 최신 버전 1잔 원가 · 원가율 · 평균 총점 */
+var DKS = { edit: null };
+VIEWS.drink = function (el) {
+  var bases = (D.st['베이스구분 목록'] || []).slice();
+  D.drinks.forEach(function (d) { if (bases.indexOf(d.베이스구분) < 0) bases.push(d.베이스구분); });
+  el.innerHTML = (DKS.edit ? dkForm() : '') +
+    '<div class="card"><div class="row"><span class="muted">' + D.drinks.length + '개</span><button class="btn" onclick="DKS.edit={판매가:6500};render();window.scrollTo(0,0)">새 음료</button></div>' +
+    bases.map(function (b) {
+      var list = D.drinks.filter(function (d) { return d.베이스구분 === b; });
+      if (!list.length) return '';
+      return '<h2 style="margin-top:14px">' + esc(b || '구분 없음') + '</h2><div class="tw"><table><thead><tr><th>ID</th><th>테스트</th><th>음료명</th><th>유형</th><th>HOT/ICE</th><th>상태</th><th>최신</th><th class="n">1잔 원가</th><th class="n">원가율</th><th class="n">평균 총점</th></tr></thead><tbody>' +
+        list.map(function (d) {
+          var v = latest(d.음료ID), s = v ? summary(d.음료ID, v) : null;
+          return '<tr><td>' + esc(d.음료ID) + '</td><td>' + esc(d.테스트번호) + '</td>' +
+            '<td><a href="#" onclick="DKS.edit=JSON.parse(JSON.stringify(drinkOf(\'' + d.음료ID + '\')));render();window.scrollTo(0,0);return false">' + esc(d.음료명) + '</a>' + (d.비고 ? '<div class="muted">' + esc(d.비고) + '</div>' : '') + '</td>' +
+            '<td>' + esc(d.유형) + '</td><td>' + esc(d['HOT/ICE']) + '</td>' +
+            '<td><select style="min-width:96px" onchange="dkState(\'' + d.음료ID + '\',this.value)">' + opts(D.st['상태 목록'], d.상태, '-') + '</select></td>' +
+            '<td>' + (v ? '<a href="#" onclick="S.drink=\'' + d.음료ID + '\';S.ver=\'\';S.rows=null;go(\'recipe\');return false">' + v + '</a>' : '<span class="muted">없음</span>') + '</td>' +
+            '<td class="n">' + (s ? won(s.cost) : '-') + '</td><td class="n">' + (s ? rateCell(s) : '-') + '</td><td class="n">' + (s ? num(s.score, 1) : '-') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }).join('') + '</div>';
+};
+function dkState(id, v) { call('apiSaveDrink', [{ 음료ID: id, 음료명: drinkOf(id).음료명, 상태: v }], function () { toast(id + ' 상태: ' + (v || '-')); }); }
+function dkForm() {
+  var d = DKS.edit, f = function (k, inner) { return '<div><label class="f">' + k + '</label>' + inner + '</div>'; };
+  var inp = function (k, x) { return '<input data-k="' + k + '" value="' + esc(d[k] == null ? '' : d[k]) + '"' + (x || '') + '>'; };
+  var sel = function (k, list) { return '<select data-k="' + k + '">' + opts(list, d[k] || '', '-') + '</select>'; };
+  return '<div class="card"><h2>' + (d.음료ID ? esc(d.음료ID + ' 수정') : '새 음료') + '</h2><div class="row">' +
+    f('베이스구분', sel('베이스구분', D.st['베이스구분 목록'])) + f('테스트번호', inp('테스트번호')) +
+    '<div style="flex-basis:100%"><label class="f">음료명</label>' + inp('음료명') + '</div>' +
+    f('유형', sel('유형', D.st['유형 목록'])) + f('HOT/ICE', sel('HOT/ICE', ['ICED', 'HOT'])) +
+    f('판매가', inp('판매가', ' inputmode="numeric"')) + f('상태', sel('상태', D.st['상태 목록'])) +
+    '<div style="flex-basis:100%"><label class="f">비고</label>' + inp('비고') + '</div></div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="dkSave()">저장</button><button class="btn l" onclick="DKS.edit=null;render()">닫기</button></div></div>';
+}
+function dkSave() {
+  var d = { 음료ID: DKS.edit.음료ID || '' };
+  document.querySelectorAll('[data-k]').forEach(function (e) { d[e.getAttribute('data-k')] = e.value.trim(); });
+  if (d.판매가 !== '') d.판매가 = Number(d.판매가);
+  call('apiSaveDrink', [d], function () { DKS.edit = null; toast('저장했습니다'); });
+}
+</script>
