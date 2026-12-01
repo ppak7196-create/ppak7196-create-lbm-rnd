@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 > nul
 cd /d "%~dp0"
-echo ===== 음료 R&D 배포 =====
+echo ===== 음료 R^&D 배포 =====
 echo.
 
 echo [1/4] GitHub에서 최신 파일 받는 중 (git pull)
@@ -34,7 +34,7 @@ echo [3/4] 같은 주소로 새 버전 배포 (clasp deploy)
 set "DID="
 for /f "tokens=2" %%a in ('call clasp deployments ^| findstr "AKfy" ^| findstr /v "@HEAD"') do set "DID=%%a"
 if not defined DID (
-  echo   기존 배포를 찾지 못했습니다. 새 배포를 만들면 주소가 바뀌므로 멈춥니다.
+  echo   기존 배포가 없습니다. 웹 화면이 생긴 뒤 편집기에서 [배포] - 새 배포 - 웹 앱을 한 번만 하세요. 코드는 [2/4]에서 이미 올라갔습니다.
   goto :fail
 )
 set "DESC="

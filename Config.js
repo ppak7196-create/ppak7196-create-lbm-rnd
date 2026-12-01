@@ -2,7 +2,7 @@
    기준값은 '설정' 시트에서만 바꾼다. 여기 값은 처음 만들 때 넣는 기본값일 뿐. */
 
 var APP = {
-  VERSION: 'v0.2.0',
+  VERSION: 'v0.3.0',
   NAME: 'LBM 음료 R&D'
 };
 
@@ -31,5 +31,5 @@ var SHEET_DEF = {
 };
 
 function evalHeaders_(items) {
-  return ['평가ID', '일자', '음료ID', '버전'].concat(items, ['한줄평가', '사진URL']);
+  return ['평가ID', '일자', '음료ID', '버전'].concat(items, ['한줄평가', '사진URL', '브릭스']);
 }
